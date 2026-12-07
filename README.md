@@ -15,7 +15,6 @@
   * 指定フォルダのアクセス権（所有者・ACL）を強制リセットし、Administrators / SYSTEM のフルコントロールを再付与するGUI付きPowerShellスクリプト。
 
 ### 🌐 Web Tools (`web-tools/`)
-### 🌐 Web Tools (`web-tools/`)
 - **OGPEditor**
   - 静的HTML群にOGPおよびTwitter Card（`summary` / `summary_large_image`）を一括挿入・更新するGUIツール（JSONプリセット・除外フォルダー・DRY RUN対応）。
 
