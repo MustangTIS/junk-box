@@ -15,13 +15,9 @@
   * 指定フォルダのアクセス権（所有者・ACL）を強制リセットし、Administrators / SYSTEM のフルコントロールを再付与するGUI付きPowerShellスクリプト。
 
 ### 🌐 Web Tools (`web-tools/`)
-* **automation_sitemaps**
-  * 指定Webサイトを自動クロールしてディレクトリ階層を解析し、エクスプローラ風ツリーGUIで登録ON/OFFやPriorityの調整ができる sitemap.xml 生成ツール。
-* **canonical-injector**
-  * Webサイトのメンテナンスや移行時に役立つcanonicalタグの注入・管理ツール。
-* **link_map_visualizer**
-  * 指定Webサイトを再帰的にクロールし、内部リンク構造や404エラー状態をpyvisでインタラクティブなHTMLマップとして視覚化・診断するツール。
----
+### 🌐 Web Tools (`web-tools/`)
+- **OGPEditor**
+  - 静的HTML群にOGPおよびTwitter Card（`summary` / `summary_large_image`）を一括挿入・更新するGUIツール（JSONプリセット・除外フォルダー・DRY RUN対応）。
 
 ## 🚀 使い方
 各ツールのディレクトリにある **`Run.bat`** をダブルクリックするか、対応するスクリプトを直接実行してください。
