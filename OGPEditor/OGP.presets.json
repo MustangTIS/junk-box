@@ -1,0 +1,34 @@
+{
+  "トップページ": {
+    "root_dir": "//P6x-svr/hpデータ/本家ミラー共有",
+    "base_url": "https://mustangtis.wjg.jp/",
+    "default_img": "https://mustangtis.wjg.jp/favicon.png",
+    "exclude_dirs": [
+      ".git",
+      "__pycache__",
+      "backup",
+      "Backup_old",
+      "apps-manual",
+      "oldsite"
+    ],
+    "overwrite": true,
+    "use_first_img": true,
+    "include_tw": true,
+    "tw_card": "summary_large_image"
+  },
+  "アプリケーションマニュアル": {
+    "root_dir": "//P6x-svr/hpデータ/本家ミラー共有/apps-manual",
+    "base_url": "https://mustangtis.wjg.jp/apps-manual",
+    "default_img": "https://mustangtis.wjg.jp/favicon.png",
+    "exclude_dirs": [
+      ".git",
+      "__pycache__",
+      "backup",
+      "Backup_old"
+    ],
+    "overwrite": true,
+    "use_first_img": true,
+    "include_tw": true,
+    "tw_card": "summary"
+  }
+}
