@@ -20,9 +20,27 @@ def select_root_b():
         entry_b.insert(0, dir_path)
 
 
+def remove_empty_dirs(target_root: str) -> int:
+    """target_root 自体は残し、配下の空ディレクトリを削除して件数を返す"""
+    removed_dirs = 0
+    abs_root = os.path.abspath(target_root)
+    for current_dir, dirs, files in os.walk(target_root, topdown=False):
+        if os.path.abspath(current_dir) == abs_root:
+            continue
+        try:
+            if not os.listdir(current_dir):
+                os.rmdir(current_dir)
+                removed_dirs += 1
+        except OSError:
+            pass
+    return removed_dirs
+
+
 def run_merge():
     root_a = entry_a.get().strip()
     root_b = entry_b.get().strip()
+    del_after_copy = var_del_copied.get()
+    del_smaller_or_equal = var_del_smaller.get()
 
     if not root_a or not root_b:
         messagebox.showerror(
@@ -42,6 +60,21 @@ def run_merge():
         )
         return
 
+    # 削除オプションが有効な場合は最終確認（完全削除のため注意喚起）
+    if del_after_copy or del_smaller_or_equal:
+        rules = []
+        if del_after_copy:
+            rules.append("・ルートAへコピー（新規/上書き）完了したルートBのファイル")
+        if del_smaller_or_equal:
+            rules.append("・ルートBの方が小さい（または同サイズでスキップした）ファイル")
+        confirm_msg = (
+            "以下の条件に当てはまるルートB側のファイルを完全に削除します（ゴミ箱ではなく直接削除）。\n\n"
+            + "\n".join(rules)
+            + "\n\n実行してもよろしいですか？"
+        )
+        if not messagebox.askyesno("削除の確認", confirm_msg, icon="warning"):
+            return
+
     # 処理開始
     btn_run.config(state=tk.DISABLED)
     log_text.delete(1.0, tk.END)
@@ -53,6 +86,7 @@ def run_merge():
     overwrite_count = 0
     skip_count = 0
     new_count = 0
+    deleted_count = 0
     error_count = 0
 
     try:
@@ -60,11 +94,10 @@ def run_merge():
         for root_dir, dirs, files in os.walk(root_b):
             for file in files:
                 b_file_path = os.path.join(root_dir, file)
-                # ルートBからの相対パス（例: ArtistA\\album\\song.flac）
+                # ルートBからの相対パス（例: ArtistA\album\song.flac）
                 rel_path = os.path.relpath(b_file_path, root_b)
                 a_file_path = os.path.join(root_a, rel_path)
 
-                # ルートA側の対応するディレクトリが存在するか確認しつつ判定
                 if os.path.exists(a_file_path):
                     try:
                         size_a = os.path.getsize(a_file_path)
@@ -72,7 +105,6 @@ def run_merge():
 
                         if size_b > size_a:
                             # ルートBの方が大きい場合は上書き
-                            # 保存先フォルダが存在しない万が一の場合は作成
                             os.makedirs(
                                 os.path.dirname(a_file_path), exist_ok=True
                             )
@@ -82,21 +114,35 @@ def run_merge():
                                 f"[上書き] {rel_path}\n  (A: {size_a:,} bytes < B: {size_b:,} bytes)\n",
                             )
                             overwrite_count += 1
+
+                            if del_after_copy:
+                                os.remove(b_file_path)
+                                log_text.insert(
+                                    tk.END, f"  -> [削除(B)] コピー完了のため削除\n"
+                                )
+                                deleted_count += 1
                         else:
                             # ルートAの方が大きい、または同じ場合はスキップ
                             log_text.insert(
                                 tk.END,
-                                f"[スキップ] {rel_path}\n  (Aの方が大きいか同サイズのため維持)\n",
+                                f"[スキップ] {rel_path}\n  (A: {size_a:,} bytes >= B: {size_b:,} bytes のため維持)\n",
                             )
                             skip_count += 1
+
+                            if del_smaller_or_equal:
+                                os.remove(b_file_path)
+                                log_text.insert(
+                                    tk.END,
+                                    f"  -> [削除(B)] サイズが小さい/同サイズのため削除\n",
+                                )
+                                deleted_count += 1
                     except Exception as e:
                         log_text.insert(
                             tk.END, f"[エラー] {rel_path}: {e}\n"
                         )
                         error_count += 1
                 else:
-                    # ルートAに存在しないファイル（新規としてルートA側にコピーする場合）
-                    # ※もし「完全に重複のみ」を対象にするならここはスキップでも良いですが、一応安全にコピーまたはスキップを選べます
+                    # ルートAに存在しないファイル（新規コピー）
                     try:
                         os.makedirs(
                             os.path.dirname(a_file_path), exist_ok=True
@@ -106,6 +152,13 @@ def run_merge():
                             tk.END, f"[新規コピー] {rel_path}\n"
                         )
                         new_count += 1
+
+                        if del_after_copy:
+                            os.remove(b_file_path)
+                            log_text.insert(
+                                tk.END, f"  -> [削除(B)] コピー完了のため削除\n"
+                            )
+                            deleted_count += 1
                     except Exception as e:
                         log_text.insert(
                             tk.END, f"[エラー(新規)] {rel_path}: {e}\n"
@@ -115,9 +168,19 @@ def run_merge():
                 log_text.see(tk.END)
                 root.update_idletasks()
 
+        removed_dir_count = 0
+        if del_after_copy or del_smaller_or_equal:
+            removed_dir_count = remove_empty_dirs(root_b)
+
         log_text.insert(
             tk.END,
-            f"\n=== 処理完了 ===\n上書き: {overwrite_count}件\nスキップ: {skip_count}件\n新規追加: {new_count}件\nエラー: {error_count}件\n",
+            "\n=== 処理完了 ===\n"
+            f"上書き: {overwrite_count}件\n"
+            f"スキップ: {skip_count}件\n"
+            f"新規追加: {new_count}件\n"
+            f"ルートB削除: {deleted_count}件\n"
+            f"空フォルダ整理: {removed_dir_count}件\n"
+            f"エラー: {error_count}件\n",
         )
         messagebox.showinfo("完了", "すべての処理が終了しました。")
 
@@ -130,16 +193,16 @@ def run_merge():
 # --- GUI構築 ---
 root = tk.Tk()
 root.title("音楽ファイル サイズ比較マージツール")
-root.geometry("650x500")
+root.geometry("680x560")
 
 # ルートA 選択フレーム
 frame_a = tk.Frame(root, padx=10, pady=5)
 frame_a.pack(fill=tk.X)
 lbl_a = tk.Label(
-    frame_a, text="ルートA（元・メイン）:", width=18, anchor="w"
+    frame_a, text="ルートA（元・メイン）:", width=20, anchor="w"
 )
 lbl_a.pack(side=tk.LEFT)
-entry_a = tk.Entry(frame_a, width=50)
+entry_a = tk.Entry(frame_a, width=52)
 entry_a.pack(side=tk.LEFT, padx=5)
 btn_a = tk.Button(frame_a, text="参照...", command=select_root_a)
 btn_a.pack(side=tk.LEFT)
@@ -148,16 +211,40 @@ btn_a.pack(side=tk.LEFT)
 frame_b = tk.Frame(root, padx=10, pady=5)
 frame_b.pack(fill=tk.X)
 lbl_b = tk.Label(
-    frame_b, text="ルートB（重複側）:", width=18, anchor="w"
+    frame_b, text="ルートB（重複側）:", width=20, anchor="w"
 )
 lbl_b.pack(side=tk.LEFT)
-entry_b = tk.Entry(frame_b, width=50)
+entry_b = tk.Entry(frame_b, width=52)
 entry_b.pack(side=tk.LEFT, padx=5)
 btn_b = tk.Button(frame_b, text="参照...", command=select_root_b)
 btn_b.pack(side=tk.LEFT)
 
+# ルートB 削除オプションフレーム
+frame_opt = tk.LabelFrame(
+    root, text="処理後のルートB側ファイル削除オプション", padx=10, pady=6
+)
+frame_opt.pack(fill=tk.X, padx=10, pady=5)
+
+var_del_copied = tk.BooleanVar(value=False)
+chk_copied = tk.Checkbutton(
+    frame_opt,
+    text="ルートAへのコピー（新規・上書き）が完了したルートBのファイルを削除する",
+    variable=var_del_copied,
+    anchor="w",
+)
+chk_copied.pack(fill=tk.X)
+
+var_del_smaller = tk.BooleanVar(value=False)
+chk_smaller = tk.Checkbutton(
+    frame_opt,
+    text="ルートAより小さい（または同サイズでスキップした）ルートBのファイルを削除する",
+    variable=var_del_smaller,
+    anchor="w",
+)
+chk_smaller.pack(fill=tk.X)
+
 # 実行ボタンフレーム
-frame_btn = tk.Frame(root, padx=10, pady=10)
+frame_btn = tk.Frame(root, padx=10, pady=8)
 frame_btn.pack(fill=tk.X)
 btn_run = tk.Button(
     frame_btn,
